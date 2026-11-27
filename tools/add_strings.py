@@ -12,6 +12,19 @@ LANGS = ["ru", "sr-Latn", "es", "it", "fr", "de"]
 
 # key: [ru, sr-Latn, es, it, fr, de]
 NEW = {
+    "Since payday": ["С зарплаты", "Od plate", "Desde el cobro", "Dallo stipendio", "Depuis la paie", "Seit Zahltag"],
+    "This month": ["Этот месяц", "Ovaj mesec", "Este mes", "Questo mese", "Ce mois-ci", "Dieser Monat"],
+    "Last month": ["Прошлый месяц", "Prošli mesec", "Mes pasado", "Mese scorso", "Mois dernier", "Letzter Monat"],
+    "Show income": ["Показать доходы", "Prikaži prihode", "Mostrar ingresos", "Mostra entrate", "Afficher les revenus", "Einnahmen zeigen"],
+    "Added": ["Добавлено", "Dodato", "Añadido", "Aggiunto", "Ajouté", "Hinzugefügt"],
+    "spent": ["потрачено", "potrošeno", "gastado", "speso", "dépensé", "ausgegeben"],
+    "Nothing was spent or added in this period.": [
+        "За этот период ничего не потрачено и не добавлено.",
+        "U ovom periodu ništa nije potrošeno ni dodato.",
+        "En este período no se gastó ni se añadió nada.",
+        "In questo periodo non è stato speso né aggiunto nulla.",
+        "Rien n’a été dépensé ni ajouté sur cette période.",
+        "In diesem Zeitraum wurde nichts ausgegeben oder hinzugefügt."],
     "Restore previous state": ["Вернуть прежнее состояние", "Vrati prethodno stanje", "Restaurar estado anterior",
                                "Ripristina stato precedente", "Restaurer l’état précédent", "Früheren Stand wiederherstellen"],
     "Snapshots": ["Снимки", "Snimci", "Instantáneas", "Istantanee", "Instantanés", "Schnappschüsse"],

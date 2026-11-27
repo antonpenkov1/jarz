@@ -9,21 +9,26 @@ protocol RecapPresentationLogic {
 final class RecapPresenter: RecapPresentationLogic {
     weak var view: RecapDisplayLogic?
 
+    private static func ratio(_ part: Decimal, of whole: Decimal) -> Double {
+        guard whole > 0 else { return 0 }
+        return (part as NSDecimalNumber).doubleValue / (whole as NSDecimalNumber).doubleValue
+    }
+
     func presentRecap(response: Recap.Load.Response) {
-        guard let start = response.periodStart else {
-            view?.displayRecap(viewModel: .empty)
-            return
-        }
         let symbol = response.currencySymbol
+        let report = response.report
+        let totalSpent = report.totalSpent
+        let totalAdded = report.totalAdded
+        let difference = totalAdded - totalSpent
 
-        let totalSpent = response.jarStats.reduce(Decimal.zero) { $0 + $1.spent }
-
-        let rows = response.jarStats.map { stat in
+        let rows = report.jars.map { jar in
             Recap.Load.ViewModel.Row(
-                id: stat.category.id,
-                name: stat.category.name,
-                amountsText: "\(MoneyFormat.amount(stat.spent)) / \(MoneyFormat.money(stat.allocated, symbol: symbol))",
-                isOver: stat.spent > stat.allocated
+                id: jar.category.id,
+                name: jar.category.name,
+                spentText: MoneyFormat.money(jar.spent, symbol: symbol),
+                addedText: MoneyFormat.money(jar.added, symbol: symbol),
+                spentShare: Self.ratio(jar.spent, of: totalSpent),
+                hasSpending: jar.spent > 0
             )
         }
 
@@ -33,7 +38,7 @@ final class RecapPresenter: RecapPresentationLogic {
         }
 
         var topSpendingLine: String?
-        if let top = response.jarStats.max(by: { $0.spent < $1.spent }), top.spent > 0 {
+        if let top = report.jars.first, top.spent > 0 {
             topSpendingLine = String(localized: "Most spent: \(top.category.name) — \(MoneyFormat.money(top.spent, symbol: symbol))")
         }
 
@@ -43,20 +48,23 @@ final class RecapPresenter: RecapPresentationLogic {
                 id: index,
                 rangeText: "\(FoodDay.dateText(period.start)) – \(FoodDay.dateText(period.end))",
                 amountsText: "\(MoneyFormat.amount(period.spent)) / \(MoneyFormat.money(period.allocated, symbol: symbol))",
-                barValue: maxSpent > 0
-                    ? (period.spent as NSDecimalNumber).doubleValue / (maxSpent as NSDecimalNumber).doubleValue
-                    : 0
+                barValue: Self.ratio(period.spent, of: maxSpent)
             )
         }
 
         view?.displayRecap(viewModel: .init(
-            periodText: String(localized: "since \(FoodDay.dateText(start))"),
+            from: report.from,
+            to: report.to,
+            rangeText: "\(FoodDay.dateText(report.from)) – \(FoodDay.dateText(report.to))",
             totalSpentText: MoneyFormat.money(totalSpent, symbol: symbol),
+            totalAddedText: MoneyFormat.money(totalAdded, symbol: symbol),
+            differenceText: (difference > 0 ? "+" : "") + MoneyFormat.money(difference, symbol: symbol),
+            differenceIsNegative: difference < 0,
             foodLine: foodLine,
             topSpendingLine: topSpendingLine,
             rows: rows,
             pastRows: pastRows,
-            isEmpty: false
+            isEmpty: report.jars.isEmpty
         ))
     }
 }

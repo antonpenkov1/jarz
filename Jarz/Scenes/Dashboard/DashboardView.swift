@@ -233,6 +233,36 @@ struct DashboardView: View {
             worker.addTransaction(categoryId: foodId, kind: .allocation, amount: 30000, note: "Income", date: today)
             worker.addTransaction(categoryId: foodId, kind: .topUp, amount: 2000, note: "Cashback", date: today)
             settings.foodPlanEnd = calendar.date(byAdding: .day, value: 29, to: today)
+        case "spending": // two paydays and a month of spending across jars, for the recap
+            let byName = Dictionary(uniqueKeysWithValues: worker.sortedCategories().map { ($0.name, $0.id) })
+            for id in byName.values {
+                for t in worker.transactions(categoryId: id) { worker.deleteTransaction(id: t.id) }
+            }
+            func daysAgo(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: today)!.addingTimeInterval(13 * 3600) }
+            for payday in [40, 10] {
+                for (name, amount) in [("Food", 31000), ("Apartment", 40000), ("Bills", 16000),
+                                       ("Gifts", 3000), ("Trips", 8000), ("Savings", 12000)] {
+                    if let id = byName[name] {
+                        worker.addTransaction(categoryId: id, kind: .allocation, amount: Decimal(amount),
+                                              note: "Income", date: daysAgo(payday))
+                    }
+                }
+            }
+            let expenses: [(String, Int, Int)] = [
+                ("Food", 1200, 2), ("Food", 950, 4), ("Food", 1800, 6), ("Food", 700, 9), ("Food", 2400, 15),
+                ("Food", 1100, 22), ("Apartment", 40000, 8), ("Bills", 4200, 5), ("Bills", 3100, 25),
+                ("Gifts", 2500, 3), ("Sport", 3500, 12), ("Clothes", 6400, 7), ("Phone", 1500, 18),
+            ]
+            for (name, amount, ago) in expenses {
+                if let id = byName[name] {
+                    worker.addTransaction(categoryId: id, kind: .expense, amount: Decimal(amount),
+                                          note: name, date: daysAgo(ago))
+                }
+            }
+            if let gifts = byName["Gifts"], let savings = byName["Savings"] {
+                worker.transfer(from: gifts, to: savings, amount: 500)
+            }
+            settings.foodPlanEnd = calendar.date(byAdding: .day, value: 20, to: today)
         case "broken": // deleted income row: horizon still stretched, today deep negative
             worker.addTransaction(categoryId: foodId, kind: .allocation, amount: 20600, note: "Income", date: today)
             settings.foodPlanEnd = calendar.date(byAdding: .day, value: 50, to: today)

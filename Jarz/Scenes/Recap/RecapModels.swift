@@ -2,27 +2,25 @@ import Foundation
 
 enum Recap {
     enum Load {
-        struct Request {}
+        struct Request {
+            /// nil = since the latest payday (start of this month if there was none) …
+            var from: Date?
+            /// … through today.
+            var to: Date?
+        }
 
         struct Response {
-            struct JarStat {
-                let category: BudgetCategory
-                let allocated: Decimal
-                let spent: Decimal
-            }
             struct PastPeriod {
                 let start: Date
                 let end: Date
                 let spent: Decimal
                 let allocated: Decimal
             }
-            /// Start of the current period — the latest income day. nil = no income yet.
-            let periodStart: Date?
-            let jarStats: [JarStat]
+            let report: PeriodReport
             let foodOnPlanDays: Int
             let foodTotalDays: Int
             let hasFoodPlan: Bool
-            /// Closed periods, most recent first.
+            /// Closed payday-to-payday periods, most recent first.
             let pastPeriods: [PastPeriod]
             let currencySymbol: String
         }
@@ -31,8 +29,12 @@ enum Recap {
             struct Row: Identifiable {
                 let id: UUID
                 let name: String
-                let amountsText: String
-                let isOver: Bool
+                let spentText: String
+                let addedText: String
+                /// Share of the period's total spending, 0…1.
+                let spentShare: Double
+                /// Income-only jars are hidden while income is switched off.
+                let hasSpending: Bool
             }
             struct PastRow: Identifiable {
                 let id: Int
@@ -41,8 +43,13 @@ enum Recap {
                 /// 0…1 relative to the biggest period, drives the bar chart.
                 let barValue: Double
             }
-            let periodText: String
+            let from: Date
+            let to: Date
+            let rangeText: String
             let totalSpentText: String
+            let totalAddedText: String
+            let differenceText: String
+            let differenceIsNegative: Bool
             let foodLine: String?
             let topSpendingLine: String?
             let rows: [Row]
@@ -50,7 +57,8 @@ enum Recap {
             let isEmpty: Bool
 
             static let empty = ViewModel(
-                periodText: "", totalSpentText: "", foodLine: nil,
+                from: Date(), to: Date(), rangeText: "", totalSpentText: "", totalAddedText: "",
+                differenceText: "", differenceIsNegative: false, foodLine: nil,
                 topSpendingLine: nil, rows: [], pastRows: [], isEmpty: true)
         }
     }
