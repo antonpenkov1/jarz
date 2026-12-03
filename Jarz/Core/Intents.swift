@@ -88,7 +88,7 @@ struct JarQuery: EntityQuery {
 struct LogExpenseIntent: AppIntent {
     static var title: LocalizedStringResource = "Log expense"
     static var description = IntentDescription(
-        "Adds an expense to a jar. Use it in a Wallet transaction automation to log Apple Pay payments automatically.")
+        "Adds an expense to a jar. Use it in a Wallet transaction automation to log card payments automatically.")
 
     @Parameter(title: "Amount")
     var amount: Double

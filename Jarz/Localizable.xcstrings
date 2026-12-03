@@ -1307,43 +1307,42 @@
         }
       }
     },
-    "Adds an expense to a jar. Use it in a Wallet transaction automation to log Apple Pay payments automatically.": {
-      "extractionState": "manual",
+    "Adds an expense to a jar. Use it in a Wallet transaction automation to log card payments automatically.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt einem Topf eine Ausgabe hinzu. In einer Transaktions-Automation genutzt, werden Apple-Pay-Zahlungen automatisch erfasst."
+            "value": "Fügt einem Topf eine Ausgabe hinzu. In einer Transaktions-Automation genutzt, werden Kartenzahlungen automatisch erfasst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade un gasto a un tarro. Úsalo en una automatización de Transacción para registrar los pagos con Apple Pay automáticamente."
+            "value": "Añade un gasto a un tarro. Úsalo en una automatización de Transacción para registrar los pagos con tarjeta automáticamente."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute une dépense à un bocal. Utilisez-la dans une automatisation Transaction pour enregistrer automatiquement les paiements Apple Pay."
+            "value": "Ajoute une dépense à un bocal. Utilisez-la dans une automatisation Transaction pour enregistrer automatiquement les paiements par carte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiunge una spesa a un barattolo. Usala in un’automazione Transazione per registrare in automatico i pagamenti Apple Pay."
+            "value": "Aggiunge una spesa a un barattolo. Usala in un’automazione Transazione per registrare in automatico i pagamenti con carta."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добавляет трату в копилку. Используйте в автоматизации «Транзакция», чтобы оплаты Apple Pay записывались сами."
+            "value": "Добавляет трату в копилку. Используйте в автоматизации «Транзакция», чтобы оплаты картой записывались сами."
           }
         },
         "sr-Latn": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dodaje trošak u teglu. Koristite ga u automatizaciji „Transakcija“ da se Apple Pay plaćanja beleže sama."
+            "value": "Dodaje trošak u teglu. Koristite ga u automatizaciji „Transakcija“ da se plaćanja karticom beleže sama."
           }
         }
       }
