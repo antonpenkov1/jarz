@@ -26,6 +26,10 @@ struct RootView: View {
         .onAppear {
             appearanceMode.apply()
             #if DEBUG
+            // Verification hook: `-FinishOnboarding 1` ends onboarding after 2 s.
+            if UserDefaults.standard.bool(forKey: "FinishOnboarding") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { finishOnboarding() }
+            }
             // Screenshot hook: `-DemoAppearanceCycle 1` flips dark at 1s, back to light at 4s.
             if UserDefaults.standard.bool(forKey: "DemoAppearanceCycle") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { appearanceRaw = "dark" }
@@ -36,9 +40,9 @@ struct RootView: View {
         .onChange(of: appearanceRaw) { appearanceMode.apply() }
         .fullScreenCover(isPresented: Binding(
             get: { !hasSeenOnboarding },
-            set: { if !$0 { hasSeenOnboarding = true } }
+            set: { if !$0 { finishOnboarding() } }
         )) {
-            OnboardingView { hasSeenOnboarding = true }
+            OnboardingView { finishOnboarding() }
         }
         .overlay {
             if isLocked {
@@ -53,6 +57,12 @@ struct RootView: View {
                 StorageWorker.shared.applyDueRecurrings()
             }
         }
+    }
+
+    private func finishOnboarding() {
+        guard !hasSeenOnboarding else { return }
+        hasSeenOnboarding = true
+        StorageWorker.shared.seedAfterOnboarding()
     }
 
     private var appearanceMode: AppearanceMode {

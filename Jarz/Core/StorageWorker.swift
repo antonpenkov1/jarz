@@ -202,7 +202,12 @@ final class StorageWorker {
             container = try! ModelContainer(for: schema, configurations: [config])
         }
         migrateFromJSONIfNeeded()
-        seedIfNeeded()
+        // Fresh installs seed the default jars only when onboarding ends,
+        // so iCloud has a few pages' time to bring the real ones first.
+        // The widget never seeds.
+        if !Self.isExtension && UserDefaults.standard.bool(forKey: "hasSeenOnboarding") {
+            seedIfNeeded()
+        }
         removeSeedDuplicates()
         applyDueRecurrings()
         publishWidgetSnapshot()
@@ -785,6 +790,25 @@ final class StorageWorker {
         try? FileManager.default.moveItem(at: url, to: dir.appendingPathComponent("state.json.migrated"))
     }
 
+    /// Called when onboarding ends. With iCloud on, waits up to 6 seconds
+    /// for jars from another device before creating the defaults.
+    func seedAfterOnboarding() {
+        let deadline = Date().addingTimeInterval(iCloudSyncActive() ? 6 : 0)
+        func attempt() {
+            let count = (try? context.fetchCount(FetchDescriptor<JarCategory>())) ?? 0
+            if count > 0 {
+                NotificationCenter.default.post(name: Self.stateDidChange, object: nil)
+                return
+            }
+            if Date() < deadline {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { attempt() }
+            } else {
+                seedIfNeeded()
+            }
+        }
+        attempt()
+    }
+
     private func seedIfNeeded() {
         let count = (try? context.fetchCount(FetchDescriptor<JarCategory>())) ?? 0
         guard count == 0 else { return }
@@ -804,6 +828,6 @@ final class StorageWorker {
         settings.apartmentCategoryId = created["Apartment"]?.id
         settings.billsCategoryId = created["Bills"]?.id
         context.insert(settings)
-        try? context.save()
+        save()
     }
 }
