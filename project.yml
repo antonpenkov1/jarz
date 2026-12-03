@@ -73,6 +73,7 @@ targets:
       - path: Jarz/Core/PurchaseInbox.swift
       - path: Jarz/Core/Tags.swift
       - path: Jarz/Core/CurrencyRates.swift
+      - path: Jarz/Core/SeedDuplicates.swift
       - path: Jarz/Localizable.xcstrings
     info:
       path: JarzWidget/Info.plist

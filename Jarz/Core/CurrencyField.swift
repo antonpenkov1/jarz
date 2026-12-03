@@ -41,6 +41,8 @@ struct CurrencyLine: View {
                     conversionText(code)
                         .font(.system(size: 13))
                         .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .buttonStyle(.plain)
                 .id(tick)

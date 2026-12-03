@@ -203,6 +203,7 @@ final class StorageWorker {
         }
         migrateFromJSONIfNeeded()
         seedIfNeeded()
+        removeSeedDuplicates()
         applyDueRecurrings()
         publishWidgetSnapshot()
 
@@ -219,6 +220,7 @@ final class StorageWorker {
                 self.remoteChangePending = true
                 DispatchQueue.main.async {
                     self.remoteChangePending = false
+                    if !Self.isExtension { self.removeSeedDuplicates() }
                     NotificationCenter.default.post(name: Self.stateDidChange, object: nil)
                 }
             }
@@ -698,6 +700,33 @@ final class StorageWorker {
     private static func dto(_ model: JarTransaction) -> MoneyTransaction {
         MoneyTransaction(id: model.id, categoryId: model.categoryId, kind: model.kind,
                          amount: model.amount, note: model.note, date: model.date)
+    }
+
+    /// Drops empty default jars that iCloud merged next to the real ones.
+    /// See SeedDuplicates for the safety rules.
+    private func removeSeedDuplicates() {
+        let models = categoryModels()
+        guard models.count > 1 else { return }
+        let transactions = (try? context.fetch(FetchDescriptor<JarTransaction>())) ?? []
+        var counts: [UUID: Int] = [:]
+        for t in transactions { counts[t.categoryId, default: 0] += 1 }
+        var referenced = Set<UUID>()
+        if let s = settingsModel() {
+            referenced.formUnion([s.foodCategoryId, s.apartmentCategoryId, s.billsCategoryId].compactMap { $0 })
+        }
+        let recurringFetch = FetchDescriptor<JarRecurring>()
+        referenced.formUnion(((try? context.fetch(recurringFetch)) ?? []).map(\.categoryId))
+        let jars = models.map {
+            SeedDuplicates.Jar(id: $0.id, name: $0.name, transactionCount: counts[$0.id] ?? 0,
+                               hasGoal: ($0.goalAmount ?? 0) > 0)
+        }
+        let doomed = Set(SeedDuplicates.idsToDelete(jars, referenced: referenced))
+        guard !doomed.isEmpty else { return }
+        for model in models where doomed.contains(model.id) {
+            context.delete(model)
+        }
+        try? context.save()
+        publishWidgetSnapshot()
     }
 
     private func categoryModels() -> [JarCategory] {

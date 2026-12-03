@@ -89,3 +89,28 @@ final class IncomeTemplateTests: XCTestCase {
         XCTAssertNotNil(fixedOnly.apply(salary: nil, to: [:], jarIds: []))
     }
 }
+
+final class SeedDuplicatesTests: XCTestCase {
+    private func jar(_ name: String, _ tx: Int, goal: Bool = false) -> SeedDuplicates.Jar {
+        .init(id: UUID(), name: name, transactionCount: tx, hasGoal: goal)
+    }
+
+    func testDropsEmptyCopyNextToRealJar() {
+        let real = jar("Gifts", 4), copy = jar("Gifts ", 0)
+        XCTAssertEqual(SeedDuplicates.idsToDelete([real, copy], referenced: []), [copy.id])
+    }
+
+    func testKeepsTwoEmptyTwins() {
+        // One of them may be a real jar whose history hasn't arrived yet.
+        XCTAssertEqual(SeedDuplicates.idsToDelete([jar("Trips", 0), jar("Trips", 0)], referenced: []), [])
+    }
+
+    func testKeepsReferencedGoalAndUniqueJars() {
+        let real = jar("Food", 10), settingsCopy = jar("Food", 0)
+        let savings = jar("Savings", 3), goalCopy = jar("Savings", 0, goal: true)
+        let lonely = jar("Phone", 0)
+        let out = SeedDuplicates.idsToDelete([real, settingsCopy, savings, goalCopy, lonely],
+                                             referenced: [settingsCopy.id])
+        XCTAssertEqual(out, [])
+    }
+}
