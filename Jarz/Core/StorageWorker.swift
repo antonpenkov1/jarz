@@ -143,6 +143,37 @@ final class StorageWorker {
     /// mirroring and no notification scheduling from that process.
     static let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
 
+    private static let modelTypes: [any PersistentModel.Type] = [
+        JarCategory.self, JarTransaction.self, JarSettings.self,
+        JarAccount.self, JarRevision.self, JarRecurring.self,
+    ]
+
+    #if DEBUG
+    private static func initializeCloudKitSchema() {
+        guard let model = NSManagedObjectModel.makeManagedObjectModel(for: modelTypes) else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("schema-init.store")
+        let description = NSPersistentStoreDescription(url: url)
+        description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(
+            containerIdentifier: "iCloud.com.antonpenkov.jarz")
+        description.shouldAddStoreAsynchronously = false
+        let container = NSPersistentCloudKitContainer(name: "JarzSchema", managedObjectModel: model)
+        container.persistentStoreDescriptions = [description]
+        container.loadPersistentStores { _, error in
+            if let error { print("CloudKit schema: store failed: \(error)") }
+        }
+        do {
+            try container.initializeCloudKitSchema()
+            print("CloudKit schema: initialized")
+        } catch {
+            print("CloudKit schema: failed: \(error)")
+        }
+        for store in container.persistentStoreCoordinator.persistentStores {
+            try? container.persistentStoreCoordinator.remove(store)
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+    #endif
+
     private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
 
@@ -151,8 +182,14 @@ final class StorageWorker {
         // store into the group container; carry the pre-group store over so
         // 1.0.x users keep their data after updating.
         Self.migrateStoreToAppGroupIfNeeded()
-        let schema = Schema([JarCategory.self, JarTransaction.self, JarSettings.self,
-                             JarAccount.self, JarRevision.self, JarRecurring.self])
+        let schema = Schema(Self.modelTypes)
+        #if DEBUG
+        // `-InitCloudKitSchema 1` on a device signed into iCloud pushes every
+        // record type to the Development schema, ready to deploy to Production.
+        if !Self.isExtension && UserDefaults.standard.bool(forKey: "InitCloudKitSchema") {
+            Self.initializeCloudKitSchema()
+        }
+        #endif
         do {
             let config = ModelConfiguration(
                 schema: schema,

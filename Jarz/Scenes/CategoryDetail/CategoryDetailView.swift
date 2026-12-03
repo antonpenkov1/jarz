@@ -267,6 +267,14 @@ struct CategoryDetailView: View {
     @State private var searchText = ""
     @State private var popularTags: [String] = []
     @State private var paceOn = false
+    @State private var currency: String?
+    private let baseCode = CurrencyRates.code(forSymbol: StorageWorker.shared.settings().currencySymbol)
+
+    private var finalForm: (Decimal, String)? {
+        guard let amount = MoneyFormat.parse(store.formAmount), amount > 0 else { return nil }
+        let code = store.editingTransactionId == nil ? currency : nil
+        return CurrencyRates.finalize(amount: amount, code: code, base: baseCode, note: store.formNote)
+    }
 
     private var filteredSections: [CategoryDetail.Load.ViewModel.MonthSection] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
@@ -405,6 +413,9 @@ struct CategoryDetailView: View {
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Theme.ink)
                     Hairline()
+                    if let baseCode, store.editingTransactionId == nil {
+                        CurrencyLine(code: $currency, amountText: store.formAmount, base: baseCode)
+                    }
                 }
 
                 AmountChips { value in
@@ -433,12 +444,16 @@ struct CategoryDetailView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        guard let (amount, note) = finalForm else { return }
+                        store.formAmount = "\(NSDecimalNumber(decimal: amount))"
+                        store.formNote = note
+                        currency = nil
                         store.submitForm()
                         Haptics.success()
                     }
                         .fontWeight(.semibold)
                         .foregroundStyle(Theme.ink)
-                        .disabled(MoneyFormat.parse(store.formAmount) == nil)
+                        .disabled(finalForm == nil)
                 }
             }
         }

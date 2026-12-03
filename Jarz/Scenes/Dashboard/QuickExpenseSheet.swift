@@ -16,6 +16,13 @@ struct QuickExpenseSheet: View {
     @State private var note = ""
     @FocusState private var amountFocused: Bool
     @State private var popularTags: [String] = StorageWorker.shared.popularTags()
+    @State private var currency: String?
+    private let baseCode = CurrencyRates.code(forSymbol: StorageWorker.shared.settings().currencySymbol)
+
+    private var finalAmount: (Decimal, String)? {
+        guard let amount = MoneyFormat.parse(amountText), amount > 0 else { return nil }
+        return CurrencyRates.finalize(amount: amount, code: currency, base: baseCode, note: note)
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,6 +35,9 @@ struct QuickExpenseSheet: View {
                         .foregroundStyle(Theme.ink)
                         .focused($amountFocused)
                     Hairline()
+                    if let baseCode {
+                        CurrencyLine(code: $currency, amountText: amountText, base: baseCode)
+                    }
                 }
 
                 AmountChips { value in
@@ -55,17 +65,24 @@ struct QuickExpenseSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if let amount = MoneyFormat.parse(amountText), amount > 0 {
-                            onSave(amount, note)
+                        if let (amount, finalNote) = finalAmount {
+                            onSave(amount, finalNote)
                             Haptics.success()
                         }
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(Theme.ink)
-                    .disabled((MoneyFormat.parse(amountText) ?? 0) <= 0)
+                    .disabled(finalAmount == nil)
                 }
             }
             .onAppear {
+                #if DEBUG
+                // Screenshot hook: `-DemoCurrency EUR` pre-fills 25 in that currency.
+                if let demo = UserDefaults.standard.string(forKey: "DemoCurrency") {
+                    currency = demo
+                    amountText = "25"
+                }
+                #endif
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { amountFocused = true }
             }
         }

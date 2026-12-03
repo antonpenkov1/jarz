@@ -99,15 +99,30 @@ struct LogExpenseIntent: AppIntent {
     @Parameter(title: "Jar")
     var jar: JarEntity?
 
+    @Parameter(title: "Currency", description: "Three-letter code like EUR, when the payment isn't in your main currency.")
+    var currency: String?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("Log \(\.$amount) at \(\.$merchant) to \(\.$jar)")
+        Summary("Log \(\.$amount) at \(\.$merchant) to \(\.$jar)") {
+            \.$currency
+        }
     }
 
     init() {}
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let amount = Decimal(string: String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), self.amount)) ?? 0
+        var amount = Decimal(string: String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), self.amount)) ?? 0
         let merchant = (self.merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var note = merchant
+        let foreign = (currency ?? "").trimmingCharacters(in: .whitespaces).uppercased()
+        let symbol = await MainActor.run { StorageWorker.shared.settings().currencySymbol }
+        if !foreign.isEmpty, let base = CurrencyRates.code(forSymbol: symbol), foreign != base, amount > 0 {
+            await CurrencyRates.refreshIfNeeded(base: base)
+            guard let result = CurrencyRates.finalize(amount: amount, code: foreign, base: base, note: merchant) else {
+                return .result(dialog: IntentDialog(stringLiteral: String(localized: "No \(foreign) rate yet. Open Jarz once while online.")))
+            }
+            (amount, note) = result
+        }
         guard amount > 0 else {
             return .result(dialog: IntentDialog(stringLiteral: String(localized: "Nothing to log: the amount is zero.")))
         }
@@ -133,16 +148,18 @@ struct LogExpenseIntent: AppIntent {
         }
 
         let chosen = target
+        let finalNote = note
+        let finalAmount = amount
         let dialogText = await MainActor.run { () -> String in
             let worker = StorageWorker.shared
             let symbol = worker.settings().currencySymbol
-            let money = MoneyFormat.money(amount, symbol: symbol)
+            let money = MoneyFormat.money(finalAmount, symbol: symbol)
             guard let target = chosen, worker.category(id: target.id) != nil else {
-                PurchaseInbox.add(PendingPurchase(amount: amount, merchant: merchant, date: Date()))
+                PurchaseInbox.add(PendingPurchase(amount: finalAmount, merchant: merchant, date: Date()))
                 return String(localized: "\(money) saved as unsorted. Pick a jar for it in Jarz.")
             }
             worker.addTransaction(categoryId: target.id, kind: .expense,
-                                  amount: amount, note: merchant, date: Date())
+                                  amount: finalAmount, note: finalNote, date: Date())
             return String(localized: "Logged \(money) to \(target.name).")
         }
         return .result(dialog: IntentDialog(stringLiteral: dialogText))
