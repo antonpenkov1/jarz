@@ -67,20 +67,33 @@ final class DashboardPresenter: DashboardPresentationLogic {
                 }
                 goalText = text
             }
+            var paceText: String?
+            if let pace = entry.pace {
+                let money = MoneyFormat.money(pace.perDay, symbol: symbol)
+                paceText = String(localized: "\(money) a day until \(FoodDay.dateText(pace.payday))")
+                if pace.isTooFast {
+                    paceText! += String(localized: " · spending fast")
+                }
+            }
             return Dashboard.Load.ViewModel.Row(
                 id: entry.category.id,
                 name: entry.category.name,
                 balanceText: MoneyFormat.money(entry.balance, symbol: symbol),
                 isNegative: entry.balance < 0,
                 goalProgress: goalProgress,
-                goalText: goalText
+                goalText: goalText,
+                paceText: paceText,
+                paceIsWarning: entry.pace?.isTooFast ?? false
             )
         }
 
         let viewModel = Dashboard.Load.ViewModel(
             foodCard: foodCard,
             rows: rows,
-            totalText: MoneyFormat.money(response.total, symbol: symbol)
+            totalText: MoneyFormat.money(response.total, symbol: symbol),
+            unsortedText: response.unsortedCount > 0
+                ? String(localized: "\(response.unsortedCount) unsorted payments")
+                : nil
         )
         view?.displayDashboard(viewModel: viewModel)
     }

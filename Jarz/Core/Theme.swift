@@ -266,3 +266,60 @@ struct ProgressLine: View {
         .frame(height: 2)
     }
 }
+
+/// Quick #tag chips under a note field. Tapping a chip adds the tag to the
+/// note or removes it again.
+struct TagChips: View {
+    @Binding var note: String
+    let tags: [String]
+
+    var body: some View {
+        if !tags.isEmpty {
+            let active = Set(Tags.extract(note))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(tags, id: \.self) { tag in
+                        let isOn = active.contains(tag)
+                        Button {
+                            note = Tags.toggle(tag, in: note)
+                            Haptics.tap()
+                        } label: {
+                            Text(tag)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(isOn ? Theme.bg : Theme.accent)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(isOn ? Theme.accent : Color.clear))
+                                .overlay(Capsule().stroke(Theme.accent, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 1)
+            }
+        }
+    }
+}
+
+extension Tags {
+    /// The note with its #tags tinted in the accent color.
+    static func attributed(_ note: String) -> AttributedString {
+        var result = AttributedString(note)
+        let tags = Set(extract(note))
+        var searchStart = result.startIndex
+        while let hash = result[searchStart...].characters.firstIndex(of: "#") {
+            var end = result.index(afterCharacter: hash)
+            while end < result.endIndex,
+                  let ch = result.characters[end].unicodeScalars.first,
+                  CharacterSet.alphanumerics.contains(ch) || ch == "_" || ch == "-" {
+                end = result.index(afterCharacter: end)
+            }
+            if tags.contains(String(result.characters[hash..<end]).lowercased()) {
+                result[hash..<end].foregroundColor = Theme.accent
+            }
+            searchStart = end
+            if searchStart >= result.endIndex { break }
+        }
+        return result
+    }
+}

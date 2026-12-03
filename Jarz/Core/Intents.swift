@@ -55,3 +55,96 @@ struct FoodLeftIntent: AppIntent {
         return .result(dialog: IntentDialog(stringLiteral: dialogText))
     }
 }
+
+/// A jar as Shortcuts sees it, so automations can pick one.
+struct JarEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Jar"
+    static var defaultQuery = JarQuery()
+
+    let id: UUID
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+}
+
+struct JarQuery: EntityQuery {
+    func entities(for identifiers: [UUID]) async throws -> [JarEntity] {
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [JarEntity] {
+        await MainActor.run {
+            StorageWorker.shared.sortedCategories().map { JarEntity(id: $0.id, name: $0.name) }
+        }
+    }
+}
+
+/// Logs a card payment to a jar. Built for the Shortcuts "Transaction"
+/// automation (Wallet → Apple Pay): pass the Amount and Merchant, and the
+/// jar is taken from the parameter, then from a remembered merchant rule,
+/// then asked; if asking isn't possible the purchase waits as unsorted.
+struct LogExpenseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log expense"
+    static var description = IntentDescription(
+        "Adds an expense to a jar. Use it in a Wallet transaction automation to log Apple Pay payments automatically.")
+
+    @Parameter(title: "Amount")
+    var amount: Double
+
+    @Parameter(title: "Merchant")
+    var merchant: String?
+
+    @Parameter(title: "Jar")
+    var jar: JarEntity?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$amount) at \(\.$merchant) to \(\.$jar)")
+    }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let amount = Decimal(string: String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), self.amount)) ?? 0
+        let merchant = (self.merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard amount > 0 else {
+            return .result(dialog: IntentDialog(stringLiteral: String(localized: "Nothing to log: the amount is zero.")))
+        }
+
+        var target = jar
+        if target == nil, let ruleId = PurchaseInbox.rule(for: merchant) {
+            target = try await JarQuery().entities(for: [ruleId]).first
+        }
+        if target == nil {
+            let jars = try await JarQuery().suggestedEntities()
+            do {
+                let prompt = merchant.isEmpty
+                    ? String(localized: "Which jar is this for?")
+                    : String(localized: "Which jar is \(merchant) for?")
+                target = try await $jar.requestDisambiguation(
+                    among: jars, dialog: IntentDialog(stringLiteral: prompt))
+                if let target, !merchant.isEmpty {
+                    PurchaseInbox.remember(merchant: merchant, categoryId: target.id)
+                }
+            } catch {
+                target = nil
+            }
+        }
+
+        let chosen = target
+        let dialogText = await MainActor.run { () -> String in
+            let worker = StorageWorker.shared
+            let symbol = worker.settings().currencySymbol
+            let money = MoneyFormat.money(amount, symbol: symbol)
+            guard let target = chosen, worker.category(id: target.id) != nil else {
+                PurchaseInbox.add(PendingPurchase(amount: amount, merchant: merchant, date: Date()))
+                return String(localized: "\(money) saved as unsorted. Pick a jar for it in Jarz.")
+            }
+            worker.addTransaction(categoryId: target.id, kind: .expense,
+                                  amount: amount, note: merchant, date: Date())
+            return String(localized: "Logged \(money) to \(target.name).")
+        }
+        return .result(dialog: IntentDialog(stringLiteral: dialogText))
+    }
+}

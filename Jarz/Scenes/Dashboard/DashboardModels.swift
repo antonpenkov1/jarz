@@ -24,6 +24,7 @@ enum Dashboard {
             struct CategoryBalance {
                 let category: BudgetCategory
                 let balance: Decimal
+                var pace: JarPace.Result? = nil
             }
             let food: CategoryBalance?
             let others: [CategoryBalance]
@@ -31,6 +32,7 @@ enum Dashboard {
             let foodPlanEnd: Date?
             let total: Decimal
             let currencySymbol: String
+            let unsortedCount: Int
         }
 
         struct ViewModel {
@@ -56,12 +58,17 @@ enum Dashboard {
                 /// 0…1 progress toward the jar's goal, when one is set.
                 let goalProgress: Double?
                 let goalText: String?
+                /// "1 200 RSD a day until 15 Dec" for jars with the daily limit on.
+                let paceText: String?
+                let paceIsWarning: Bool
             }
             let foodCard: FoodCard?
             let rows: [Row]
             let totalText: String
+            /// "2 unsorted payments" when Apple Pay purchases wait for a jar.
+            let unsortedText: String?
 
-            static let empty = ViewModel(foodCard: nil, rows: [], totalText: "")
+            static let empty = ViewModel(foodCard: nil, rows: [], totalText: "", unsortedText: nil)
         }
     }
 }

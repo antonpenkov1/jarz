@@ -32,6 +32,7 @@ enum CategoryDetail {
                 let isToday: Bool
             }
             let title: String
+            let isFood: Bool
             let balanceText: String
             let isNegative: Bool
             let foodLine: String?
@@ -48,7 +49,7 @@ enum CategoryDetail {
             let sections: [MonthSection]
 
             static let empty = ViewModel(
-                title: "", balanceText: "", isNegative: false, foodLine: nil, days: [],
+                title: "", isFood: false, balanceText: "", isNegative: false, foodLine: nil, days: [],
                 goalLine: nil, goalAmount: nil, goalDate: nil, sections: []
             )
         }

@@ -149,6 +149,10 @@ struct SettingsView: View {
                     appIconRow
                 }
 
+                section("Apple Pay") {
+                    settingsButton("Log Apple Pay payments", icon: "creditcard") { showApplePay = true }
+                }
+
                 section("Reminders") { remindersRows }
                 section("Privacy") { privacyRows }
                 section("Sync & backup") { syncRows }
@@ -252,6 +256,9 @@ struct SettingsView: View {
                     Reminders.reschedule(worker: .shared)
                 }
             }
+            .sheet(isPresented: $showApplePay) {
+                ApplePaySheet { showApplePay = false }
+            }
             .sheet(isPresented: $showSnapshots) {
                 SnapshotsSheet(
                     onRestored: {
@@ -309,6 +316,7 @@ struct SettingsView: View {
     @State private var showExportDialog = false
     @State private var showRecurring = false
     @State private var showSnapshots = false
+    @State private var showApplePay = false
     @State private var showImportPicker = false
     @State private var pendingImportData: Data?
     @State private var showImportResult = false

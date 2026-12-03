@@ -44,7 +44,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.9"
         CURRENT_PROJECT_VERSION: 1
-        MARKETING_VERSION: 1.4
+        MARKETING_VERSION: 1.5
   JarzTests:
     type: bundle.unit-test
     platform: iOS
@@ -70,6 +70,8 @@ targets:
       - path: Jarz/Core/SnapshotStore.swift
       - path: Jarz/Core/Reminders.swift
       - path: Jarz/Core/Intents.swift
+      - path: Jarz/Core/PurchaseInbox.swift
+      - path: Jarz/Core/Tags.swift
       - path: Jarz/Localizable.xcstrings
     info:
       path: JarzWidget/Info.plist
@@ -88,5 +90,5 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.9"
         CURRENT_PROJECT_VERSION: 1
-        MARKETING_VERSION: 1.4
+        MARKETING_VERSION: 1.5
         SKIP_INSTALL: YES

@@ -15,6 +15,7 @@ struct QuickExpenseSheet: View {
     @State private var amountText = ""
     @State private var note = ""
     @FocusState private var amountFocused: Bool
+    @State private var popularTags: [String] = StorageWorker.shared.popularTags()
 
     var body: some View {
         NavigationStack {
@@ -34,9 +35,11 @@ struct QuickExpenseSheet: View {
                     amountText = "\(NSDecimalNumber(decimal: current + value))"
                 }
 
-                TextField("Note (optional)", text: $note)
+                TextField("Note or #tag (optional)", text: $note)
                     .font(.system(size: 16))
                     .multilineTextAlignment(.center)
+
+                TagChips(note: $note, tags: popularTags)
 
                 Spacer()
             }

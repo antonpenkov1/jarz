@@ -12,6 +12,8 @@ final class IncomeViewStore: ObservableObject, IncomeDisplayLogic {
     @Published var salaryText = ""
     @Published var amounts: [UUID: String] = [:]
     @Published var successMessage: String?
+    @Published var templates: [IncomeTemplate] = IncomeTemplateStore.all()
+    @Published var templateError: String?
     var interactor: IncomeBusinessLogic?
 
     func displayPrepared(viewModel: Income.Prepare.ViewModel) {
@@ -31,6 +33,17 @@ final class IncomeViewStore: ObservableObject, IncomeDisplayLogic {
     var remaining: Decimal? {
         guard let salary = MoneyFormat.parse(salaryText) else { return nil }
         return salary - allocatedTotal
+    }
+
+    func apply(_ template: IncomeTemplate) {
+        let filled = template.apply(salary: MoneyFormat.parse(salaryText),
+                                    to: amounts, jarIds: viewModel.rows.map(\.id))
+        guard let filled else {
+            templateError = String(localized: "Enter the salary first: this template uses percents or the rest.")
+            return
+        }
+        amounts = filled
+        Haptics.tap()
     }
 
     func binding(for id: UUID) -> Binding<String> {
@@ -55,6 +68,7 @@ enum IncomeConfigurator {
 struct IncomeView: View {
     @StateObject private var store: IncomeViewStore
     @FocusState private var salaryFocused: Bool
+    @State private var showTemplates = false
 
     init(store: IncomeViewStore) {
         _store = StateObject(wrappedValue: store)
@@ -76,6 +90,9 @@ struct IncomeView: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.top, 4)
                     Hairline()
+
+                    templateChips
+                        .padding(.top, 16)
 
                     SectionLabel("Distribute")
                         .padding(.top, 40)
@@ -163,6 +180,22 @@ struct IncomeView: View {
                 }
                 #endif
             }
+            .sheet(isPresented: $showTemplates, onDismiss: {
+                store.templates = IncomeTemplateStore.all()
+            }) {
+                IncomeTemplatesSheet(
+                    jars: store.viewModel.rows.map { .init(id: $0.id, name: $0.name) },
+                    onDone: { showTemplates = false }
+                )
+            }
+            .alert("Template", isPresented: Binding(
+                get: { store.templateError != nil },
+                set: { if !$0 { store.templateError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(store.templateError ?? "")
+            }
             .alert("Done", isPresented: Binding(
                 get: { store.successMessage != nil },
                 set: { if !$0 { store.successMessage = nil } }
@@ -173,5 +206,38 @@ struct IncomeView: View {
             }
         }
         .tint(Theme.ink)
+    }
+
+    private var templateChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.templates) { template in
+                    Button {
+                        store.apply(template)
+                    } label: {
+                        Text(template.name)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .overlay(Capsule().stroke(Theme.accent, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button {
+                    showTemplates = true
+                } label: {
+                    Label(store.templates.isEmpty ? "Add template" : "Templates",
+                          systemImage: store.templates.isEmpty ? "plus" : "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 1)
+        }
     }
 }

@@ -93,6 +93,24 @@ struct CategoryDetailView: View {
                             .foregroundStyle(Theme.accent)
                             .padding(.top, 6)
                     }
+                    if !store.viewModel.isFood {
+                        Toggle(isOn: $paceOn) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Daily limit until payday")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(Theme.ink)
+                                Text("Shown under the jar on the main screen")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.secondary)
+                            }
+                        }
+                        .tint(Theme.accent)
+                        .padding(.top, 18)
+                        .onChange(of: paceOn) { _, on in
+                            JarPace.setEnabled(on, for: categoryId)
+                            NotificationCenter.default.post(name: StorageWorker.stateDidChange, object: nil)
+                        }
+                    }
                     if !store.viewModel.days.isEmpty {
                         HStack(spacing: 0) {
                             ForEach(store.viewModel.days) { day in
@@ -210,6 +228,7 @@ struct CategoryDetailView: View {
         }
         .sheet(isPresented: $store.isSheetPresented) {
             transactionSheet
+                .onAppear { popularTags = StorageWorker.shared.popularTags() }
         }
         .undoToast(isPresented: $showUndoToast) {
             store.interactor?.undoDeleteTransaction()
@@ -230,6 +249,7 @@ struct CategoryDetailView: View {
         }
         .onAppear {
             store.interactor?.load(request: .init())
+            paceOn = JarPace.isEnabled(categoryId)
             #if DEBUG
             // Verification hook: `-RealignFood 1` runs the recalculate action.
             if UserDefaults.standard.bool(forKey: "RealignFood") {
@@ -245,6 +265,8 @@ struct CategoryDetailView: View {
     @State private var showRealignConfirm = false
     @State private var showTransferSheet = false
     @State private var searchText = ""
+    @State private var popularTags: [String] = []
+    @State private var paceOn = false
 
     private var filteredSections: [CategoryDetail.Load.ViewModel.MonthSection] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
@@ -265,7 +287,7 @@ struct CategoryDetailView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     if !row.note.isEmpty {
-                        Text(row.note)
+                        Text(Tags.attributed(row.note))
                             .font(.system(size: 16))
                             .foregroundStyle(Theme.ink)
                     }
@@ -390,9 +412,11 @@ struct CategoryDetailView: View {
                     store.formAmount = "\(NSDecimalNumber(decimal: current + value))"
                 }
 
-                TextField("Note (optional)", text: $store.formNote)
+                TextField("Note or #tag (optional)", text: $store.formNote)
                     .font(.system(size: 16))
                     .multilineTextAlignment(.center)
+
+                TagChips(note: $store.formNote, tags: popularTags)
 
                 Spacer()
             }

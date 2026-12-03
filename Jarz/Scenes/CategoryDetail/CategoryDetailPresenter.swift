@@ -97,6 +97,7 @@ final class CategoryDetailPresenter: CategoryDetailPresentationLogic {
 
         let viewModel = CategoryDetail.Load.ViewModel(
             title: response.category.name,
+            isFood: response.isFoodCategory,
             balanceText: MoneyFormat.money(response.balance, symbol: symbol),
             isNegative: response.balance < 0,
             foodLine: foodLine,

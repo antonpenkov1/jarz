@@ -225,6 +225,12 @@ final class StorageWorker {
         return ((try? context.fetch(fetch)) ?? []).map(Self.dto)
     }
 
+    /// Tags used most often across all jars, for the quick chips.
+    func popularTags(limit: Int = 8) -> [String] {
+        let fetch = FetchDescriptor<JarTransaction>(predicate: #Predicate { $0.note.contains("#") })
+        return Tags.popular(in: ((try? context.fetch(fetch)) ?? []).map(Self.dto), limit: limit)
+    }
+
     func transaction(id: UUID) -> MoneyTransaction? {
         transactionModel(id: id).map(Self.dto)
     }

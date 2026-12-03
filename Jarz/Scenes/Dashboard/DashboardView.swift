@@ -32,6 +32,8 @@ struct DashboardView: View {
     @State private var showTransferSheet = false
     @State private var showRecap = false
     @State private var showFoodDetail = false
+    @State private var showUnsorted = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var transferOptions: [TransferSheet.JarOption] {
         var options: [TransferSheet.JarOption] = []
@@ -63,6 +65,29 @@ struct DashboardView: View {
                         })
                     }
 
+                    if let unsortedText = store.viewModel.unsortedText {
+                        Button {
+                            showUnsorted = true
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "creditcard")
+                                    .font(.system(size: 15, weight: .medium))
+                                Text(unsortedText)
+                                    .font(.system(size: 15, weight: .medium))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .background(RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 1))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 28)
+                    }
+
                     HStack {
                         SectionLabel("Jars")
                         Spacer()
@@ -87,6 +112,12 @@ struct DashboardView: View {
                                     Spacer()
                                     AmountText(text: row.balanceText,
                                                color: row.isNegative ? Theme.negative : Theme.ink)
+                                }
+                                if let paceText = row.paceText {
+                                    Text(paceText)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(row.paceIsWarning ? Theme.negative : Theme.secondary)
+                                        .padding(.top, 6)
                                 }
                                 if let progress = row.goalProgress, let goalText = row.goalText {
                                     ProgressLine(progress: progress)
@@ -154,6 +185,13 @@ struct DashboardView: View {
                     onCancel: { showTransferSheet = false }
                 )
             }
+            .sheet(isPresented: $showUnsorted) {
+                UnsortedPurchasesSheet(
+                    jars: transferOptions,
+                    currencySymbol: StorageWorker.shared.settings().currencySymbol,
+                    onDone: { showUnsorted = false }
+                )
+            }
             .sheet(item: $quickExpenseTarget) { target in
                 QuickExpenseSheet(
                     target: target,
@@ -182,7 +220,7 @@ struct DashboardView: View {
                 }
                 // Screenshot hook: `-OpenRecap 1` pushes the period recap.
                 if UserDefaults.standard.bool(forKey: "OpenRecap") {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showRecap = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showRecap = true }
                 }
                 // Screenshot hook: `-QuickExpense 1` opens the quick sheet for food.
                 if UserDefaults.standard.bool(forKey: "QuickExpense") {
@@ -197,6 +235,13 @@ struct DashboardView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: StorageWorker.stateDidChange)) { _ in
                 store.interactor?.load(request: .init())
+            }
+            .onReceive(NotificationCenter.default.publisher(for: PurchaseInbox.didChange)) { _ in
+                store.interactor?.load(request: .init())
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Payments may have been logged by Shortcuts while we were away.
+                if phase == .active { store.interactor?.load(request: .init()) }
             }
         }
         .tint(Theme.ink)
@@ -253,11 +298,25 @@ struct DashboardView: View {
                 ("Food", 1100, 22), ("Apartment", 40000, 8), ("Bills", 4200, 5), ("Bills", 3100, 25),
                 ("Gifts", 2500, 3), ("Sport", 3500, 12), ("Clothes", 6400, 7), ("Phone", 1500, 18),
             ]
+            let notes = ["Food": ["Lunch #cafe", "Groceries", "Dinner #cafe #friends", "Coffee #cafe", "Market", "Pizza #friends"],
+                         "Gifts": ["Flowers for Ana #friends"], "Sport": ["Gym #sport"], "Clothes": ["Jacket #sale"]]
+            var noteIndex: [String: Int] = [:]
             for (name, amount, ago) in expenses {
                 if let id = byName[name] {
+                    let list = notes[name] ?? [name]
+                    let i = noteIndex[name, default: 0]
+                    noteIndex[name] = i + 1
                     worker.addTransaction(categoryId: id, kind: .expense, amount: Decimal(amount),
-                                          note: name, date: daysAgo(ago))
+                                          note: list[i % list.count], date: daysAgo(ago))
                 }
+            }
+            for id in [byName["Clothes"], byName["Gifts"]].compactMap({ $0 }) { JarPace.setEnabled(true, for: id) }
+            if PurchaseInbox.pending().isEmpty {
+                PurchaseInbox.add(PendingPurchase(amount: 1290, merchant: "Maxi", date: Date().addingTimeInterval(-3600)))
+                PurchaseInbox.add(PendingPurchase(amount: 450, merchant: "Gradska kafana", date: Date().addingTimeInterval(-600)))
+            }
+            if IncomeTemplateStore.all().isEmpty, let gifts = byName["Gifts"], let trips = byName["Trips"], let savings = byName["Savings"] {
+                IncomeTemplateStore.save([IncomeTemplate(name: "Salary", lines: [gifts: "5%", trips: "10%"], restJarId: savings)])
             }
             if let gifts = byName["Gifts"], let savings = byName["Savings"] {
                 worker.transfer(from: gifts, to: savings, amount: 500)

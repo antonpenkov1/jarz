@@ -20,5 +20,13 @@ struct JarzShortcuts: AppShortcutsProvider {
             shortTitle: "Food left today",
             systemImageName: "circle.dashed"
         )
+        AppShortcut(
+            intent: LogExpenseIntent(),
+            phrases: [
+                "Log an expense in \(.applicationName)",
+            ],
+            shortTitle: "Log expense",
+            systemImageName: "creditcard"
+        )
     }
 }

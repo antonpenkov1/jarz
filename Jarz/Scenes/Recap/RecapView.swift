@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 @MainActor
@@ -80,7 +81,9 @@ struct RecapView: View {
                         .padding(.top, 24)
                 } else {
                     totals
+                    chart
                     jarRows
+                    tagSection
                 }
 
                 pastPeriods
@@ -170,6 +173,79 @@ struct RecapView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.secondary)
                 .padding(.top, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var chart: some View {
+        if store.viewModel.bars.count > 1 {
+            let isWeek = store.viewModel.bars.first?.isWeek ?? false
+            HStack {
+                SectionLabel(isWeek ? "By week" : "By day")
+                Spacer()
+            }
+            .padding(.top, 36)
+            .padding(.bottom, 10)
+
+            Chart(store.viewModel.bars) { bar in
+                BarMark(x: .value("Day", bar.date, unit: isWeek ? .weekOfYear : .day),
+                        y: .value("Spent", bar.value))
+                    .foregroundStyle(Theme.accent)
+                    .cornerRadius(2)
+            }
+            .chartYAxis {
+                AxisMarks(position: .trailing) { _ in
+                    AxisGridLine().foregroundStyle(Theme.hairline)
+                    AxisValueLabel().foregroundStyle(Theme.secondary)
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+            .frame(height: 160)
+
+            if let peak = store.viewModel.peakLine {
+                Text(peak)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tagSection: some View {
+        if !store.viewModel.tagRows.isEmpty {
+            HStack {
+                SectionLabel("Tags")
+                Spacer()
+                Text("spent")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+            }
+            .padding(.top, 36)
+            .padding(.bottom, 4)
+
+            ForEach(store.viewModel.tagRows) { row in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(row.tag)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                        Text(row.countText)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.secondary)
+                        Spacer()
+                        AmountText(text: row.spentText, size: 15)
+                    }
+                    ProgressLine(progress: row.share)
+                }
+                .padding(.vertical, 12)
+                Hairline()
+            }
         }
     }
 

@@ -36,6 +36,20 @@ enum Recap {
                 /// Income-only jars are hidden while income is switched off.
                 let hasSpending: Bool
             }
+            struct TagRow: Identifiable {
+                var id: String { tag }
+                let tag: String
+                let spentText: String
+                let countText: String
+                let share: Double
+            }
+            struct Bar: Identifiable {
+                let id: Int
+                let date: Date
+                let value: Double
+                /// Bars stand for whole weeks on long ranges.
+                let isWeek: Bool
+            }
             struct PastRow: Identifiable {
                 let id: Int
                 let rangeText: String
@@ -53,13 +67,18 @@ enum Recap {
             let foodLine: String?
             let topSpendingLine: String?
             let rows: [Row]
+            let tagRows: [TagRow]
+            let bars: [Bar]
+            /// "Most spent on 12 Nov: 4 200 RSD"
+            let peakLine: String?
             let pastRows: [PastRow]
             let isEmpty: Bool
 
             static let empty = ViewModel(
                 from: Date(), to: Date(), rangeText: "", totalSpentText: "", totalAddedText: "",
                 differenceText: "", differenceIsNegative: false, foodLine: nil,
-                topSpendingLine: nil, rows: [], pastRows: [], isEmpty: true)
+                topSpendingLine: nil, rows: [], tagRows: [], bars: [], peakLine: nil,
+                pastRows: [], isEmpty: true)
         }
     }
 }

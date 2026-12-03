@@ -40,11 +40,21 @@ final class DashboardInteractor: DashboardBusinessLogic {
         var food: Dashboard.Load.Response.CategoryBalance?
         var others: [Dashboard.Load.Response.CategoryBalance] = []
 
+        let history = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, worker.transactions(categoryId: $0.id)) })
+        let incomeDays = history.values.flatMap { $0 }.filter { $0.kind == .allocation }.map(\.date)
+        let lastPayday = incomeDays.max()
+        let nextPayday = JarPace.nextPayday(incomeDays: incomeDays)
+
         for category in categories {
-            let entry = Dashboard.Load.Response.CategoryBalance(
+            var entry = Dashboard.Load.Response.CategoryBalance(
                 category: category,
                 balance: worker.balance(of: category.id)
             )
+            if JarPace.isEnabled(category.id), let lastPayday, let nextPayday {
+                entry.pace = JarPace.compute(balance: entry.balance,
+                                             transactions: history[category.id] ?? [],
+                                             lastPayday: lastPayday, nextPayday: nextPayday)
+            }
             if category.id == settings.foodCategoryId && settings.dailyFoodAmount > 0 {
                 food = entry
             } else {
@@ -58,7 +68,8 @@ final class DashboardInteractor: DashboardBusinessLogic {
             dailyFoodAmount: settings.dailyFoodAmount,
             foodPlanEnd: settings.foodPlanEnd,
             total: worker.totalBalance(),
-            currencySymbol: settings.currencySymbol
+            currencySymbol: settings.currencySymbol,
+            unsortedCount: PurchaseInbox.pending().count
         )
         presenter.presentDashboard(response: response)
     }
